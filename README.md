@@ -1,133 +1,149 @@
-# AI 对话索引 · ChatGPT & Gemini (`AI_Conversation_Index`)
+<div align="center">
 
-> Chrome / Chromium **Manifest V3** 扩展（当前版本：**`v1.1.0`**）—— 本地对话索引、多重身份稳定去重、限时可断点续扫历史、消息搜索与精准跳转，适配新版 **ChatGPT** 与 **Gemini**。
->
-> *A lightweight, local-only Chrome Manifest V3 extension (`v1.1.0`) for ChatGPT and Gemini — featuring multi-key identity deduplication, silent initial indexing, time-budgeted resumable history backfilling, search, and jump-to-message navigation. Zero build step, zero API keys, zero external dependencies.*
+# AI Conversation Index — ChatGPT & Gemini Sidebar TOC & Navigator
+
+**AI 对话索引 · ChatGPT & Gemini 侧边栏提问目录、消息计数、全文搜索与历史补载导航插件**
+
+[![Release](https://img.shields.io/github/v/release/Chanda666/AI_Conversation_Index?style=flat-square&color=2563eb)](https://github.com/Chanda666/AI_Conversation_Index/releases/latest)
+[![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](#install)
+[![Zero Dependencies](https://img.shields.io/badge/Dependencies-Zero-16a34a?style=flat-square)](#architecture)
+[![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local--Only-0f766e?style=flat-square)](#privacy)
+[![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](./LICENSE)
+
+[Download v1.1.0 ZIP](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) · [Changelog](./CHANGELOG.md) · [Test Report](./TEST_REPORT.md) · [Report Issue](https://github.com/Chanda666/AI_Conversation_Index/issues)
+
+</div>
 
 ---
 
-## v1.1.0 版本更新亮点（相对 v1.0.0）
+## Overview / 项目简介
 
-针对 v1.0.0 在实际使用中暴露出的 **重复计数**（ChatGPT 重渲染时临时 DOM 节点编号变化导致 Q5/Q6 等重复）与 **长对话扫描耗时过长、频繁滚动引发卡顿** 两个核心问题，`v1.1.0` 重新设计了消息身份识别与扫描机制：
+**AI Conversation Index** is a lightweight, **100% local Chrome / Chromium Manifest V3 extension** that adds a clean sidebar **Table of Contents (TOC), prompt outline, message counter, instant search, and jump-to-message navigator** to **ChatGPT** (`chatgpt.com`, `chat.openai.com`) and **Google Gemini** (`gemini.google.com`).
 
-| 功能 | 旧版 `v1.0.0` | 新版 `v1.1.0` |
+Unlike naive DOM scrapers that break on long chats, it is engineered specifically for **paginated history loading** and **virtualized DOM lists** — silently indexing loaded messages without interrupting your reading, and offering time-budgeted **resumable history backfilling** with multi-key identity deduplication.
+
+> 一款纯本地运行的 Chrome / Chromium **Manifest V3** 扩展（当前版本 **`v1.1.0`**）：专为 **ChatGPT** 与 **Gemini** 长对话打造侧边栏提问目录、实时消息计数、关键词检索与精准跳转。原生适配新版历史分页与虚拟列表卸载，无需编译、无需 API Key、零外部依赖、零数据上传。
+
+---
+
+## Why Use It? / 解决什么痛点？
+
+- **Lost in 50–100+ turn AI chats?** Jump directly to `Q1`, `Q2`, … or search across every indexed prompt and AI response preview in one click.
+- **ChatGPT / Gemini unmounts older messages from DOM?** Tracks coordinates and topological order across overlapping windows so clicking an unmounted prompt automatically scrolls back and locates it accurately.
+- **Duplicate prompts when ChatGPT re-renders?** `v1.1.0` uses multi-key identity reconciliation (message ID, turn ID, search-unit ID + positional & neighbor anchors) — eliminating false duplicates while preserving genuinely repeated questions.
+- **Lag from aggressive auto-scrolling extensions?** Opens silently by default without hijacking your scroll position; manual history backfill is strictly time-budgeted (**25s**) with **resumable checkpoints**.
+
+---
+
+## What's New in `v1.1.0` / 版本更新亮点
+
+| Feature / 功能 | `v1.0.0` | `v1.1.0` (Latest) |
 | --- | --- | --- |
-| 消息去重 | 单一 ID | **多重 ID、位置及前后上下文联合识别** |
-| 相同文字的真实提问 | 独立记录 | 继续保留（不同真实 ID 绝不误合并） |
-| 单次手动扫描上限 | 15 分钟 | **25 秒**（最多 90 个分段窗口） |
-| 自动扫描上限 | 15 分钟 | **8 秒，默认关闭、可选开启** |
-| 打开对话行为 | 强制滚动补载 | **默认静默生成目录**，不打断阅读 |
-| 网页持续加载 | 反复等待和滚动 | **超时主动暂停**（持续忙碌约 5.5 秒暂停） |
-| 再次扫描 | 从头开始 | **保留索引与扫描断点，支持「继续补扫」** |
-| 手动停止 | 停止当前扫描 | **保留已建索引与扫描断点** |
-| 页面性能 | 反复提取消息 | **文本缓存（DOM 变更失效）、降低扫描与重绘频率** |
+| **Message Deduplication / 消息去重** | Single ID | **Multi-ID + position + neighbor context reconciliation** |
+| **Genuine Repeated Prompts / 真实同文提问** | Preserved | Preserved (different real IDs are never merged) |
+| **Manual Scan Budget / 单次手动扫描上限** | 15 min | **25 seconds** (up to 90 segmented windows) |
+| **Auto Scan on Open / 打开对话自动扫描** | Forced (15 min) | **Silent by default**; optional **8-second** quick backfill |
+| **Slow/Stuck Loading / 网页持续加载** | Repeated retries | **Auto-pause after ~5.5s** of continuous busy state |
+| **Resume & Stop / 断点续扫与手动停止** | Restart from scratch | **Preserves index & checkpoint** — click "继续补扫" to continue |
+| **Page Performance / 页面性能** | Repeated extraction | **Text caching** (invalidated on DOM mutation) + lower redraw rate |
 
-> 核心改进：**如果当前网页已经包含全部消息，就不再逐屏滚动读取；只有历史尚未加载或者消息被虚拟化卸载时，才主动补扫。**
-> 完整更新记录见 [CHANGELOG.md](./CHANGELOG.md)。
+> **Core design shift**: If all messages are already mounted in the page, no screen-by-screen scrolling is performed; active backfilling only runs when older history is unloaded or virtualized.  
+> Full release notes: [CHANGELOG.md](./CHANGELOG.md).
 
 ---
 
-## 安装与从 v1.0.0 更新
+<a id="install"></a>
 
-无需编译、无需安装依赖、无需任何 API Key。
+## Quick Install / 30 秒安装与更新
 
-### 下载新版
+No build step, no Node.js required, no API key needed.
 
-- **方式一（推荐）**：前往 [GitHub Releases](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) 直接下载 `AI_Conversation_Index_v1.1.0.zip` 并解压到独立目录。
-- **方式二**：克隆本仓库：
-  ```bash
-  git clone https://github.com/Chanda666/AI_Conversation_Index.git
-  ```
-
-### 在 Chrome / Chromium 中安装或更新
-
-1. 打开 `chrome://extensions/`。
-2. **如果曾安装旧版 v1.0.0，请先禁用或移除旧版插件**（同时建议禁用其他 ChatGPT / Gemini 导航扩展，避免互相干扰）。
-3. 开启右上角 **开发者模式（Developer mode）**。
-4. 点击 **加载已解压的扩展程序（Load unpacked）**，选择包含 `manifest.json` 的 `AI_Conversation_Index` 文件夹。
-5. 确认扩展详情版本号显示 **`1.1.0`**，然后强制刷新已打开的 ChatGPT / Gemini 页面（Mac：`Command + Shift + R`，Windows/Linux：`Ctrl + Shift + R`）。
-
-> 旧版索引仅存于旧标签页内存中，刷新后新版会直接基于当前页面重新建立目录，不会继承旧版重复记录。
+1. **Download**:
+   - **Recommended**: Download `AI_Conversation_Index_v1.1.0.zip` from [**GitHub Releases**](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) and unzip it.
+   - **Or clone**:
+     ```bash
+     git clone https://github.com/Chanda666/AI_Conversation_Index.git
+     ```
+2. Open `chrome://extensions/` in Chrome, Edge, Arc, Brave, or any Chromium browser.
+3. *(Upgrading from v1.0.0?)* **Remove or disable the old `v1.0.0` extension first** (and disable other conflicting ChatGPT/Gemini TOC extensions).
+4. Enable **Developer mode (开发者模式)** → click **Load unpacked (加载已解压的扩展程序)** → select the `AI_Conversation_Index` folder containing `manifest.json`.
+5. Confirm version **`1.1.0`**, then hard-refresh your ChatGPT / Gemini tab (`Cmd + Shift + R` on macOS, `Ctrl + Shift + R` on Windows/Linux).
 
 ---
 
-## 使用说明
+## Usage / 使用说明
 
-- **默认静默索引**：打开对话后默认仅静默索引当前网页已加载的消息，不强制滚动，不占用阅读位置。
-- **目录、计数与搜索**：右侧面板显示「已索引消息数 / 用户提问数 / AI 回复数」；「全部提问」列出 `Q1`、`Q2`……（长提问可展开），「全部消息」附带 AI 回复预览（最多约 600 字符），支持关键词搜索、点击定位与高亮。
-- **限时补载与断点续扫**：
-  - 如需找回早期未加载的历史，点击 **「补载历史」**（单次手动预算约 **25 秒**、最多 90 个分段窗口）。
-  - 若达到时间上限、页面加载过慢或手动停止，插件会**保留当前已建索引与扫描断点**，点击 **「继续补扫」** 即可接着补齐，超长对话可分次完成而无需从头重来。
-  - 若希望打开对话时自动短时补载，可勾选底部 **「打开对话时快速补载（8 秒）」**（每次上限 8 秒，不无限续跑；当前标签页切换对话沿用，刷新后恢复默认关闭）。
-- **停止与快捷操作**：点击 **「停止」** 或主动滚轮/键盘/点击页面/切换标签页会优先中止程序滚动；点击 **「最新」** 回到末尾，点击减号或工具栏扩展图标可收起/展开侧栏。需要彻底清空当前对话索引时刷新页面即可。
+- **Silent Initial Index**: Opening a conversation silently indexes currently mounted messages without moving your viewport.
+- **Dual Views & Counter**: Displays indexed counts (`Total / Prompts / AI Replies`), **All Prompts (`全部提问`)** with expandable long questions, **All Messages (`全部消息`)** with ~600-char AI response previews, plus instant keyword search & highlight.
+- **Resumable History Backfill (`补载历史` / `继续补扫`)**: Click **补载历史** to fetch unloaded history within a 25-second budget. If paused by timeout, slow loading, or clicking **停止**, your progress and checkpoint are preserved — click **继续补扫** to pick up where it left off.
+- **Optional 8s Auto-Backfill**: Toggle **打开对话时快速补载（8 秒）** at the bottom of the panel if you want brief automatic backfilling when switching chats (resets to off on page reload).
+- **Quick Controls**: Click **最新** to jump to the bottom, `-` or the toolbar popup icon to collapse/expand the sidebar, or refresh the tab to reset memory state cleanly.
 
 ---
 
-## 项目结构
+<a id="architecture"></a>
+
+## Architecture & Project Structure / 项目结构与原理
 
 ```text
 AI_Conversation_Index/
-├── manifest.json         # Chrome Manifest V3 清单（v1.1.0）
-├── index-core.js         # 本地索引与多重身份去重核心、拓扑排序与坐标对齐
-├── content.js            # 平台 DOM 识别、静默扫描、限时断点补扫与右侧栏 UI
-├── popup.html            # 工具栏扩展弹窗界面
-├── popup.js              # 工具栏弹窗开关逻辑
-├── icons/                # 扩展图标（16 / 32 / 48 / 128 px）
+├── manifest.json         # Chrome Manifest V3 config (v1.1.0)
+├── index-core.js         # Multi-key identity dedup, topological ordering & scroll drift compensation
+├── content.js            # ChatGPT/Gemini DOM adapters, silent scan, resumable backfill & sidebar UI
+├── popup.html / popup.js # Toolbar extension popup toggle
+├── icons/                # Extension icons (16 / 32 / 48 / 128 px)
 ├── tests/
-│   ├── core.test.cjs     # 10 项核心去重与排序单元测试（Node.js）
-│   └── browser_test.py   # 6 项 Chromium + Playwright 页面级回归测试
-├── TEST_REPORT.md        # 详细回归测试说明与结果
-├── CHANGELOG.md          # 版本更新日志
-├── README.md             # 项目说明文档
-└── LICENSE               # MIT 开源协议
+│   ├── core.test.cjs     # 10 unit tests for dedup, streaming & ordering (Node.js)
+│   └── browser_test.py   # 6 Chromium + Playwright page-level regression tests
+├── TEST_REPORT.md        # Detailed regression report
+├── CHANGELOG.md          # Version history
+└── LICENSE               # MIT License
 ```
 
----
-
-## 身份去重与补载原理
-
-1. **多重身份别名与上下文联合去重**：保留所有可用的真实消息 ID、turn ID、搜索单元 ID 等别名，而非每次渲染只择其一；弱身份结合内容、位置、前后锚点与单次窗口一对一匹配进行协调；不同真实消息 ID 的同文提问绝不按文字合并。
-2. **多平台与虚拟化兼容**：支持 ChatGPT 正向/反向滚动、旧式 `role` 节点、新式气泡/turn/search 节点及 Gemini 的 `user-query` / `model-response` 节点；完整挂载区域快速跨越，虚拟化卸载区域逐段扫描。
-3. **防卡顿节流**：顶部仅在必要时触发边界滚动，持续忙碌约 5.5 秒主动暂停，顶部连续安静约 1.8 秒后进入扫描；缓存已提取的消息文本并在对应 DOM 变化时失效，降低被动扫描与重绘频率。
+1. **Multi-key Identity Reconciliation**: Tracks all available stable aliases (message ID, turn ID, search-unit ID) and reconciles weak nodes via content, position, and neighbor anchors without merging genuinely distinct prompts.
+2. **Cross-Platform DOM & Scroll Support**: Supports ChatGPT forward/reverse scroll containers, modern bubble/turn/search nodes, legacy `role`/`turn` attributes, and Gemini `user-query` / `model-response` nodes.
+3. **Performance & Throttling**: Skips already-captured contiguous ranges, caches extracted text with DOM-mutation invalidation, and auto-pauses when the host page remains busy.
 
 ---
 
-## 测试结果与回归验证
+## Regression Tests / 回归测试结果
 
-v1.1.0 通过了 **10 项核心单元测试**（`node tests/core.test.cjs`）和 **6 项 Chromium 页面级模拟测试**（`python tests/browser_test.py`），详细报告见 [TEST_REPORT.md](./TEST_REPORT.md)：
+Verified with **10 core unit tests** and **6 Chromium + Playwright browser simulations** (full details in [TEST_REPORT.md](./TEST_REPORT.md)):
 
-| 测试项目 | 结果 |
+| Test Scenario / 测试项目 | Result / 结果 |
 | --- | --- |
-| 同一消息反复重新渲染 | 通过，无重复计数 |
-| 用户确实发送两次相同问题 | 通过，保留两条 |
-| 消息 ID / 身份类型发生变化 | 通过 |
-| ChatGPT 历史分页及虚拟化（正向 / 反向） | 46 / 46 条 |
-| Gemini 历史分页 | 46 / 46 条 |
-| 网页持续加载不结束 | 超时自动暂停 |
-| 手动停止后继续扫描 | 通过 |
-| 80 轮超长对话断点续扫 | 160 / 160 条 |
-| 历史问题点击跳转 | 通过 |
-
-### 本地运行测试
+| Repeated DOM re-renders of the same message | Pass (0 duplicates) |
+| Two genuine identical prompts with distinct IDs | Pass (both preserved) |
+| Message ID / identity type transitions | Pass |
+| ChatGPT paginated + virtualized scroll (forward & reverse) | 46 / 46 messages |
+| Gemini paginated history | 46 / 46 messages |
+| Perpetually busy loading spinner | Auto-paused safely |
+| Manual stop + checkpoint resume | Pass |
+| 80-turn long virtualized chat resumable scan | 160 / 160 messages |
+| Jump-to-prompt on unmounted history | Pass |
 
 ```bash
-# 运行 10 项核心单元测试（需 Node.js）
+# Run 10 core unit tests (Node.js)
 node tests/core.test.cjs
 
-# 运行 6 项 Chromium 页面级回归测试（需 Python + Playwright + Chromium）
+# Run 6 Chromium page-level regression tests (Python + Playwright)
 python3 tests/browser_test.py
 ```
 
 ---
 
-## 隐私、计数边界与当前限制
+<a id="privacy"></a>
 
-- **纯本地运行**：仅在 `chatgpt.com`、`chat.openai.com`、`gemini.google.com` 运行；不请求第三方网络接口，不读取账号令牌或 Cookie，不存储或上传对话；索引与断点仅存于当前标签页内存，刷新即清空。
-- **计数边界**：统计当前分支下网页中可发现的用户提问与 AI 回复，不包含系统消息、隐藏推理、工具调用及未选中分支。「本地扫描已稳定」仅表示本地扫描过程未见异常，不代表服务器端权威总数。
-- **当前限制**：测试环境无法访问真实登录态网页，因此尚不能保证所有真实页面中的重复现象已 100% 消除；同时当网页主线程被网站自身完全阻塞时，所有 JS（含停止事件与时间预算检查）均需等待主线程恢复后方能执行。如遇到问题，欢迎提交 Issue 并附上平台、版本号、计数/状态截图及是否为超长对话（无需提供任何凭据或私密对话内容）。
+## Privacy & Limitations / 隐私与边界说明
+
+- **100% Local & Private**: Matches only `chatgpt.com`, `chat.openai.com`, and `gemini.google.com`. Makes **zero network requests**, never reads tokens/cookies, never writes conversation data to disk, and has zero telemetry or external libraries.
+- **Counting Boundary**: Counts visible user prompts and AI replies on the active branch (excludes system prompts, hidden reasoning, tool calls, and unselected branches).
+- **Current Limitation**: Automated tests run against local Chromium DOM simulations (no live logged-in account scraping). If you encounter an edge case on a live ChatGPT/Gemini layout update, please [open an issue](https://github.com/Chanda666/AI_Conversation_Index/issues) with the platform, extension version, and status screenshot (no credentials or private chat content needed).
 
 ---
 
-## License
+## Contributing & Support
 
-MIT License — 详见 [LICENSE](./LICENSE)。
+If this extension helps you navigate long ChatGPT or Gemini threads more smoothly, consider giving the repo a **Star**! Issues and PRs for new DOM layouts or platform support are welcome.
+
+Licensed under the [MIT License](./LICENSE).
