@@ -2,7 +2,7 @@
 
 # AI Conversation Index — ChatGPT & Gemini Sidebar TOC & Navigator
 
-**AI 对话索引 · ChatGPT & Gemini 侧边栏提问目录、消息计数、全文搜索与历史补载导航插件**
+**AI 对话索引 · ChatGPT & Gemini 侧边栏提问目录、书签筛选、消息计数、全文搜索与历史补载导航插件**
 
 [![Release](https://img.shields.io/github/v/release/Chanda666/AI_Conversation_Index?style=flat-square&color=2563eb)](https://github.com/Chanda666/AI_Conversation_Index/releases/latest)
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](#install)
@@ -10,7 +10,7 @@
 [![Privacy](https://img.shields.io/badge/Privacy-100%25%20Local--Only-0f766e?style=flat-square)](#privacy)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b?style=flat-square)](./LICENSE)
 
-[Download v1.1.0 ZIP](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) · [Changelog](./CHANGELOG.md) · [Test Report](./TEST_REPORT.md) · [Report Issue](https://github.com/Chanda666/AI_Conversation_Index/issues)
+[Download v1.2.0 ZIP](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) · [Changelog](./CHANGELOG.md) · [Test Report](./TEST_REPORT.md) · [Report Issue](https://github.com/Chanda666/AI_Conversation_Index/issues)
 
 </div>
 
@@ -18,11 +18,11 @@
 
 ## Overview / 项目简介
 
-**AI Conversation Index** is a lightweight, **100% local Chrome / Chromium Manifest V3 extension** that adds a clean sidebar **Table of Contents (TOC), prompt outline, message counter, instant search, and jump-to-message navigator** to **ChatGPT** (`chatgpt.com`, `chat.openai.com`) and **Google Gemini** (`gemini.google.com`).
+**AI Conversation Index** is a lightweight, **100% local Chrome / Chromium Manifest V3 extension** that adds a clean sidebar **Table of Contents (TOC), prompt bookmarks & bookmark-only filter, message counter, instant search, and jump-to-message navigator** to **ChatGPT** (`chatgpt.com`, `chat.openai.com`) and **Google Gemini** (`gemini.google.com`).
 
 Unlike naive DOM scrapers that break on long chats, it is engineered specifically for **paginated history loading** and **virtualized DOM lists** — silently indexing loaded messages without interrupting your reading, and offering time-budgeted **resumable history backfilling** with multi-key identity deduplication.
 
-> 一款纯本地运行的 Chrome / Chromium **Manifest V3** 扩展（当前版本 **`v1.1.0`**）：专为 **ChatGPT** 与 **Gemini** 长对话打造侧边栏提问目录、实时消息计数、关键词检索与精准跳转。原生适配新版历史分页与虚拟列表卸载，无需编译、无需 API Key、零外部依赖、零数据上传。
+> 一款纯本地运行的 Chrome / Chromium **Manifest V3** 扩展（当前版本 **`v1.2.0`**）：专为 **ChatGPT** 与 **Gemini** 长对话打造侧边栏提问目录、提问书签与「仅看书签」筛选、实时消息计数、关键词检索与精准跳转。原生适配新版历史分页与虚拟列表卸载，无需编译、无需 API Key、零外部依赖、零数据上传。
 
 ---
 
@@ -35,7 +35,13 @@ Unlike naive DOM scrapers that break on long chats, it is engineered specificall
 
 ---
 
-## What's New in `v1.1.0` / 版本更新亮点
+## What's New in `v1.2.0` / 版本更新亮点
+
+- **Prompt Bookmarks (`提问书签`)**: Toggle a bookmark on any user prompt in **All Prompts (`全部提问`)** or **All Messages (`全部消息`)** without interrupting scroll position; bookmarked rows display a warm amber indicator and filled ribbon icon in both light and dark themes.
+- **Bookmarks-Only Filter (`仅看书签`)**: Switch to the new **仅看书签** tab (with live count badge) to focus strictly on bookmarked prompts while keeping their original `Q#` numbers, instant search, and jump navigation.
+- **Privacy-Preserving Local Persistence**: Saves bookmarks per conversation via `chrome.storage.local` using only stable message IDs and non-reversible 64-bit hashes — **zero conversation plaintext is stored**, bookmarks survive page reloads and rescans, identical repeated prompts remain independently bookmarkable, and unloaded historical bookmarks prompt you to click **补载历史** to recover them.
+
+### Earlier `v1.0.0 → v1.1.0` Scan Engine Highlights
 
 | Feature / 功能 | `v1.0.0` | `v1.1.0` (Latest) |
 | --- | --- | --- |
@@ -59,22 +65,23 @@ Unlike naive DOM scrapers that break on long chats, it is engineered specificall
 No build step, no Node.js required, no API key needed.
 
 1. **Download**:
-   - **Recommended**: Download `AI_Conversation_Index_v1.1.0.zip` from [**GitHub Releases**](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) and unzip it.
+   - **Recommended**: Download `AI_Conversation_Index_v1.2.0.zip` from [**GitHub Releases**](https://github.com/Chanda666/AI_Conversation_Index/releases/latest) and unzip it.
    - **Or clone**:
      ```bash
      git clone https://github.com/Chanda666/AI_Conversation_Index.git
      ```
 2. Open `chrome://extensions/` in Chrome, Edge, Arc, Brave, or any Chromium browser.
-3. *(Upgrading from v1.0.0?)* **Remove or disable the old `v1.0.0` extension first** (and disable other conflicting ChatGPT/Gemini TOC extensions).
+3. *(Upgrading from an older version?)* Click the extension's refresh button if loaded from the same folder, or remove the old version first before loading the new folder.
 4. Enable **Developer mode (开发者模式)** → click **Load unpacked (加载已解压的扩展程序)** → select the `AI_Conversation_Index` folder containing `manifest.json`.
-5. Confirm version **`1.1.0`**, then hard-refresh your ChatGPT / Gemini tab (`Cmd + Shift + R` on macOS, `Ctrl + Shift + R` on Windows/Linux).
+5. Confirm version **`1.2.0`**, then hard-refresh your ChatGPT / Gemini tab (`Cmd + Shift + R` on macOS, `Ctrl + Shift + R` on Windows/Linux).
 
 ---
 
 ## Usage / 使用说明
 
 - **Silent Initial Index**: Opening a conversation silently indexes currently mounted messages without moving your viewport.
-- **Dual Views & Counter**: Displays indexed counts (`Total / Prompts / AI Replies`), **All Prompts (`全部提问`)** with expandable long questions, **All Messages (`全部消息`)** with ~600-char AI response previews, plus instant keyword search & highlight.
+- **Three Views & Counter**: Displays indexed counts (`Total / Prompts / AI Replies`), **All Prompts (`全部提问`)** with expandable long questions, **All Messages (`全部消息`)** with ~600-char AI response previews, and **Bookmarks Only (`仅看书签`)** with live bookmark badge, plus instant keyword search & jump navigation.
+- **Prompt Bookmarks**: Click the bookmark ribbon on the right side of any user prompt to mark or unmark it. Bookmarks persist locally per conversation across page reloads and rescans; if a long chat has unloaded historical bookmarks after refresh, a tip banner guides you to click **补载历史** to recover them.
 - **Resumable History Backfill (`补载历史` / `继续补扫`)**: Click **补载历史** to fetch unloaded history within a 25-second budget. If paused by timeout, slow loading, or clicking **停止**, your progress and checkpoint are preserved — click **继续补扫** to pick up where it left off.
 - **Optional 8s Auto-Backfill**: Toggle **打开对话时快速补载（8 秒）** at the bottom of the panel if you want brief automatic backfilling when switching chats (resets to off on page reload).
 - **Quick Controls**: Click **最新** to jump to the bottom, `-` or the toolbar popup icon to collapse/expand the sidebar, or refresh the tab to reset memory state cleanly.
@@ -87,13 +94,13 @@ No build step, no Node.js required, no API key needed.
 
 ```text
 AI_Conversation_Index/
-├── manifest.json         # Chrome Manifest V3 config (v1.1.0)
-├── index-core.js         # Multi-key identity dedup, topological ordering & scroll drift compensation
-├── content.js            # ChatGPT/Gemini DOM adapters, silent scan, resumable backfill & sidebar UI
+├── manifest.json         # Chrome Manifest V3 config (v1.2.0, local storage permission)
+├── index-core.js         # Multi-key identity dedup, BookmarkStore reconciliation & topological ordering
+├── content.js            # ChatGPT/Gemini DOM adapters, silent scan, resumable backfill, bookmarks & sidebar UI
 ├── popup.html / popup.js # Toolbar extension popup toggle
 ├── icons/                # Extension icons (16 / 32 / 48 / 128 px)
 ├── tests/
-│   ├── core.test.cjs     # 10 unit tests for dedup, streaming & ordering (Node.js)
+│   ├── core.test.cjs     # 19 unit tests for dedup, bookmarks, streaming & ordering (Node.js)
 │   └── browser_test.py   # 6 Chromium + Playwright page-level regression tests
 ├── TEST_REPORT.md        # Detailed regression report
 ├── CHANGELOG.md          # Version history
@@ -108,7 +115,7 @@ AI_Conversation_Index/
 
 ## Regression Tests / 回归测试结果
 
-Verified with **10 core unit tests** and **6 Chromium + Playwright browser simulations** (full details in [TEST_REPORT.md](./TEST_REPORT.md)):
+Verified with **19 core unit tests** (dedup + bookmark reconciliation), headless Chrome E2E UI verification, and **6 Chromium + Playwright browser simulations** (full details in [TEST_REPORT.md](./TEST_REPORT.md)):
 
 | Test Scenario / 测试项目 | Result / 结果 |
 | --- | --- |
@@ -121,9 +128,10 @@ Verified with **10 core unit tests** and **6 Chromium + Playwright browser simul
 | Manual stop + checkpoint resume | Pass |
 | 80-turn long virtualized chat resumable scan | 160 / 160 messages |
 | Jump-to-prompt on unmounted history | Pass |
+| Prompt bookmark toggle, `仅看书签` filter, reload persistence & unloaded recovery | Pass |
 
 ```bash
-# Run 10 core unit tests (Node.js)
+# Run 19 core unit tests (Node.js)
 node tests/core.test.cjs
 
 # Run 6 Chromium page-level regression tests (Python + Playwright)
@@ -136,7 +144,7 @@ python3 tests/browser_test.py
 
 ## Privacy & Limitations / 隐私与边界说明
 
-- **100% Local & Private**: Matches only `chatgpt.com`, `chat.openai.com`, and `gemini.google.com`. Makes **zero network requests**, never reads tokens/cookies, never writes conversation data to disk, and has zero telemetry or external libraries.
+- **100% Local & Private**: Matches only `chatgpt.com`, `chat.openai.com`, and `gemini.google.com`. Makes **zero network requests**, never reads tokens/cookies, never uploads or stores conversation plaintext (bookmarks persist only opaque message IDs and non-reversible 64-bit text hashes in `chrome.storage.local`), and has zero telemetry or external libraries.
 - **Counting Boundary**: Counts visible user prompts and AI replies on the active branch (excludes system prompts, hidden reasoning, tool calls, and unselected branches).
 - **Current Limitation**: Automated tests run against local Chromium DOM simulations (no live logged-in account scraping). If you encounter an edge case on a live ChatGPT/Gemini layout update, please [open an issue](https://github.com/Chanda666/AI_Conversation_Index/issues) with the platform, extension version, and status screenshot (no credentials or private chat content needed).
 

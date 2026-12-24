@@ -1,9 +1,16 @@
-/* AI Conversation Index 1.1 — reconcile identities across DOM remounts. */
+/* AI Conversation Index 1.2 — reconcile identities & bookmarks across DOM remounts. */
 (() => {
   'use strict';
   const norm = s => (s || '').replace(/\u00a0/g,' ').replace(/\s+/g,' ').trim();
   const median = arr => {const a=arr.slice().sort((x,y)=>x-y); return a.length?a[Math.floor(a.length/2)]:0;};
   const strong = a => !a.startsWith('node:') && !a.startsWith('slot:');
+  const strongAliases = aliases => [...new Set((aliases||[]).filter(strong))].sort();
+  // Deterministic 64-bit non-reversible fingerprint (two 32-bit lanes) so no plaintext is persisted.
+  function hashText(s){
+    const t=norm(s);let h1=0x811c9dc5,h2=0x01000193;
+    for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);h1=Math.imul(h1^c,0x01000193);h2=Math.imul(h2^(c+i*31),0x85ebca6b);}
+    return (h1>>>0).toString(36)+'_'+(h2>>>0).toString(36);
+  }
   // Different IDs of the same kind are evidence of different messages, not duplicates.
   function incompatible(a,b){
     const x=new Map();for(const v of a||[])if(strong(v)){const k=v.split(':',1)[0];if(!x.has(k))x.set(k,new Set());x.get(k).add(v);}
@@ -103,5 +110,117 @@
     }
     counts(){let q=0,a=0,weak=0;for(const r of this.records.values()){if(r.role==='user')q++;else a++;if(!r.stable)weak++;}return {total:q+a,q,a,weak};}
   }
-  globalThis.ACI_CORE=Object.freeze({Index,norm,median});
+  class BookmarkStore {
+    constructor(saved=[]){this.entries=[];this.load(saved);}
+    load(saved=[]){
+      this.entries=[];
+      for(const e of Array.isArray(saved)?saved:[]){
+        if(!e||typeof e!=='object')continue;
+        const aliases=strongAliases(e.aliases);
+        const fp=typeof e.fp==='string'?e.fp:'';
+        if(!aliases.length&&!fp)continue;
+        this.entries.push({aliases,fp,_rid:null});
+      }
+    }
+    mergeSaved(saved=[]){
+      for(const e of Array.isArray(saved)?saved:[]){
+        if(!e||typeof e!=='object')continue;
+        const aliases=strongAliases(e.aliases);
+        const fp=typeof e.fp==='string'?e.fp:'';
+        if(!aliases.length&&!fp)continue;
+        const dup=this.entries.some(x=>(aliases.length&&x.aliases.some(a=>aliases.includes(a)))||(fp&&x.fp===fp&&!incompatible(x.aliases,aliases)));
+        if(!dup)this.entries.push({aliases,fp,_rid:null});
+      }
+    }
+    serialize(){return this.entries.map(({aliases,fp})=>({aliases:[...aliases],fp}));}
+    detach(){for(const e of this.entries)e._rid=null;}
+    _fps(index){
+      const counts=new Map(),fps=new Map();
+      for(const r of index.ordered()){
+        if(r.role!=='user')continue;
+        const h=hashText(r.text),occ=counts.get(h)||0;
+        counts.set(h,occ+1);fps.set(r.id,h+'#'+occ);
+      }
+      return fps;
+    }
+    sync(index){
+      let changed=false;
+      const fps=this._fps(index);
+      const users=index.ordered().filter(r=>r.role==='user');
+      const byId=new Map(users.map(r=>[r.id,r]));
+      const seenRid=new Map(),deduped=[];
+      for(const e of this.entries){
+        if(e._rid){
+          const cid=index.canonical(e._rid);
+          if(seenRid.has(cid)){
+            const keep=seenRid.get(cid);
+            keep.aliases=strongAliases([...keep.aliases,...e.aliases]);
+            changed=true;continue;
+          }
+          seenRid.set(cid,e);
+        }
+        deduped.push(e);
+      }
+      if(deduped.length!==this.entries.length)this.entries=deduped;
+      const usedRecords=new Set(),bound=new Map();
+      // Pass 1: preserve live in-session canonical record bindings.
+      for(const e of this.entries){
+        if(!e._rid)continue;
+        const cid=index.canonical(e._rid),r=byId.get(cid);
+        if(r&&!usedRecords.has(cid)&&!incompatible(e.aliases,r.aliases)){
+          e._rid=cid;usedRecords.add(cid);bound.set(e,r);
+        }else{e._rid=null;}
+      }
+      // Pass 2: bind remaining entries by strong alias overlap.
+      for(const e of this.entries){
+        if(bound.has(e)||!e.aliases.length)continue;
+        const hit=users.find(r=>!usedRecords.has(r.id)&&!incompatible(e.aliases,r.aliases)&&e.aliases.some(a=>r.aliases.includes(a)));
+        if(hit){e._rid=hit.id;usedRecords.add(hit.id);bound.set(e,hit);}
+      }
+      // Pass 3: fallback by non-reversible text hash + occurrence when strong IDs are unavailable on either side.
+      for(const e of this.entries){
+        if(bound.has(e)||!e.fp)continue;
+        const hit=users.find(r=>{
+          if(usedRecords.has(r.id))return false;
+          const rStrong=strongAliases(r.aliases);
+          if(e.aliases.length&&rStrong.length)return false;
+          if(incompatible(e.aliases,r.aliases))return false;
+          return fps.get(r.id)===e.fp;
+        });
+        if(hit){e._rid=hit.id;usedRecords.add(hit.id);bound.set(e,hit);}
+      }
+      // Upgrade aliases & fingerprints on matched records (e.g., weak -> hydrated strong ID).
+      for(const [e,r] of bound){
+        const nextAliases=strongAliases([...e.aliases,...r.aliases]);
+        const nextFp=fps.get(r.id)||e.fp;
+        if(nextAliases.length!==e.aliases.length||nextAliases.some((v,i)=>v!==e.aliases[i])){e.aliases=nextAliases;changed=true;}
+        if(nextFp&&nextFp!==e.fp){e.fp=nextFp;changed=true;}
+      }
+      return {changed,matched:usedRecords,unloaded:Math.max(0,this.entries.length-bound.size),total:this.entries.length};
+    }
+    findEntry(index,id){
+      const cid=index.canonical(id);
+      const r=index.records.get(cid);
+      if(!r||r.role!=='user')return null;
+      const direct=this.entries.find(e=>e._rid&&index.canonical(e._rid)===cid);
+      if(direct)return direct;
+      this.sync(index);
+      return this.entries.find(e=>e._rid&&index.canonical(e._rid)===cid)||null;
+    }
+    has(index,id){return !!this.findEntry(index,id);}
+    toggle(index,id){
+      const cid=index.canonical(id);
+      const r=index.records.get(cid);
+      if(!r||r.role!=='user')return false;
+      this.sync(index);
+      const existing=this.entries.findIndex(e=>e._rid&&index.canonical(e._rid)===cid);
+      if(existing>=0){this.entries.splice(existing,1);return false;}
+      const fps=this._fps(index);
+      this.entries.push({aliases:strongAliases(r.aliases),fp:fps.get(cid)||'',_rid:cid});
+      return true;
+    }
+    clear(){this.entries=[];}
+    get size(){return this.entries.length;}
+  }
+  globalThis.ACI_CORE=Object.freeze({Index,BookmarkStore,norm,median,hashText});
 })();
